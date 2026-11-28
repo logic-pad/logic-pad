@@ -289,8 +289,9 @@ export default class BanPatternRule extends Rule implements GridChangeHandler {
   }
 
   private result(grid: GridData): RuleState {
-    for (const positions of this.matches.values()) {
-      return { state: State.Error, positions };
+    const first = this.matches.values().next();
+    if (!first.done) {
+      return { state: State.Error, positions: first.value };
     }
     return { state: isGridComplete(grid) ? State.Satisfied : State.Incomplete };
   }
