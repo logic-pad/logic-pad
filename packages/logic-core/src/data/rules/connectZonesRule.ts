@@ -99,16 +99,18 @@ export default class ConnectZonesRule extends Rule {
       },
       () => zoneId++
     );
+    const seeds: Position[][] = zones.map(() => []);
+    for (let y = 0; y < grid.height; y++) {
+      for (let x = 0; x < grid.width; x++) {
+        if (zoneMap[y][x] && grid.getTile(x, y).color === this.color) {
+          seeds[zoneMap[y][x] - 1].push({ x, y });
+        }
+      }
+    }
     for (const zone of zones) {
       const islands: Position[][] = [];
-      while (true) {
-        const seed = grid.find(
-          (tile, x, y) =>
-            !visited[y][x] &&
-            zoneMap[y][x] === zone &&
-            tile.color === this.color
-        );
-        if (!seed) break;
+      for (const seed of seeds[zone - 1]) {
+        if (visited[seed.y][seed.x]) continue;
         const positions: Position[] = [];
         grid.iterateArea(
           seed,

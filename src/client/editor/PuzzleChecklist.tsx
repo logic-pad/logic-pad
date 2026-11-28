@@ -5,6 +5,7 @@ import React, {
   memo,
   useEffect,
   useId,
+  useDeferredValue,
   useMemo,
   useRef,
   useState,
@@ -17,6 +18,7 @@ import {
   PuzzleChecklist,
   PuzzleChecklistItem,
   validatePuzzleChecklist,
+  warmUpChecklistCaches,
 } from '@logic-pad/core/data/puzzle';
 import GridData from '@logic-pad/core/data/grid';
 import { solverAtom } from '../state/solver.ts';
@@ -362,9 +364,28 @@ export default memo(function PuzzleChecklist({
     }
   }, [grid, solution, alternate, solveRef]);
 
+  const deferredGrid = useDeferredValue(grid);
+  const deferredState = useDeferredValue(state);
+  const warmedUp = useRef(false);
+  useEffect(() => {
+    if (warmedUp.current || !features.checklist || !interactive) return;
+    warmedUp.current = true;
+    const steps = warmUpChecklistCaches(grid);
+    let timer: ReturnType<typeof setTimeout>;
+    const run = () => {
+      if (!steps.next().done) timer = setTimeout(run, 0);
+    };
+    timer = setTimeout(run, 0);
+    return () => {
+      clearTimeout(timer);
+      warmedUp.current = false;
+    };
+    // only warm up once per mount; later edits reuse the caches
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [features.checklist, interactive]);
   const checklist = useMemo(
-    () => validatePuzzleChecklist(metadata, grid, state),
-    [metadata, grid, state]
+    () => validatePuzzleChecklist(metadata, deferredGrid, deferredState),
+    [metadata, deferredGrid, deferredState]
   );
 
   const autoSolvable = useMemo(

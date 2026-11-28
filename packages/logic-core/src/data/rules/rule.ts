@@ -10,6 +10,13 @@ export interface SearchVariant {
 export default abstract class Rule extends Instruction {
   public abstract validateGrid(grid: GridData): RuleState;
 
+  /**
+   * Optimized validation for repeated calls on similar grids. Defaults to the full validation.
+   */
+  public fastValidateGrid(grid: GridData): RuleState {
+    return this.validateGrid(grid);
+  }
+
   public abstract get searchVariants(): SearchVariant[];
 
   public searchVariant(): SearchVariant {
