@@ -1055,7 +1055,6 @@ export default class GridData {
     return [...this.symbols.values()].some(list =>
       list.some(symbol => symbol.validateWithSolution)
     );
-
   }
 
   /**
