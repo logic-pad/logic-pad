@@ -134,6 +134,8 @@ export default class GridData {
    * @param zones The zones of the grid.
    * @param symbols The symbols in the grid.
    * @param rules The rules of the grid.
+   * @param sanitize Whether to sanitize the symbols and rules.
+   * @param triggerEvents Whether to trigger grid change events.
    */
   public static create(
     width: number,
@@ -234,6 +236,8 @@ export default class GridData {
    * Copy the current grid while modifying the provided properties.
    * @param param0 The properties to modify.
    * @returns The new grid with the modified properties.
+   * @param sanitize Whether to sanitize the symbols and rules.
+   * @param triggerEvents Whether to trigger grid change events.
    */
   public copyWith(
     {
@@ -1048,13 +1052,10 @@ export default class GridData {
    */
   public requireSolution(): boolean {
     if (this.rules.some(rule => rule.validateWithSolution)) return true;
-    if (
-      [...this.symbols.values()].some(list =>
-        list.some(symbol => symbol.validateWithSolution)
-      )
-    )
-      return true;
-    return false;
+    return [...this.symbols.values()].some(list =>
+      list.some(symbol => symbol.validateWithSolution)
+    );
+
   }
 
   /**
