@@ -2,6 +2,26 @@ import { z } from 'zod';
 import GridData from './grid.js';
 import { Color, GridState, PuzzleType, State } from './primitives.js';
 import validateGrid from './validate.js';
+import type Rule from './rules/rule.js';
+
+// Rules keep incremental validation caches. The alternate-solution checks validate
+// grids that differ a lot from the main one, so they get their own rule clones
+// (one set per scenario) to avoid thrashing the caches of the main grid's rules.
+const altRuleClones: WeakMap<Rule, Rule>[] = [];
+
+function withAltRules(grid: GridData, slot: number): GridData {
+  const clones = (altRuleClones[slot] ??= new WeakMap<Rule, Rule>());
+  return grid.withRules(
+    grid.rules.map(rule => {
+      let clone = clones.get(rule);
+      if (!clone) {
+        clone = rule.copyWith({});
+        clones.set(rule, clone);
+      }
+      return clone;
+    })
+  );
+}
 
 export type PuzzleMetadata = {
   /**
@@ -116,6 +136,45 @@ export interface PuzzleChecklist {
   isValid: boolean;
 }
 
+function getAlternateGrids(gridWithSolution: GridData): (() => GridData)[] {
+  const base = () => gridWithSolution.resetTiles();
+  return [
+    () => base().floodFillAll(Color.Gray, Color.Light, false),
+    () => base().floodFillAll(Color.Gray, Color.Dark, false),
+    () =>
+      gridWithSolution.withTiles(tiles =>
+        tiles.map(row =>
+          row.map(t =>
+            t.exists && !t.fixed && t.color !== Color.Gray
+              ? t.withColor(t.color === Color.Light ? Color.Dark : Color.Light)
+              : t
+          )
+        )
+      ),
+  ];
+}
+
+/**
+ * Builds the incremental validation caches used by the checklist ahead of time,
+ * in small chunks so that the caller can yield between them.
+ * @returns A generator; each step validates a batch of rules.
+ */
+export function* warmUpChecklistCaches(
+  gridWithSolution: GridData
+): Generator<void> {
+  const BATCH = 25;
+  const alternates = getAlternateGrids(gridWithSolution);
+  for (let slot = 0; slot < alternates.length; slot++) {
+    const grid = withAltRules(alternates[slot](), slot);
+    for (let i = 0; i < grid.rules.length; i += BATCH) {
+      for (const rule of grid.rules.slice(i, i + BATCH)) {
+        rule.fastValidateGrid(grid);
+      }
+      yield;
+    }
+  }
+}
+
 export function validatePuzzleChecklist(
   metadata: PuzzleMetadata,
   gridWithSolution: GridData,
@@ -182,27 +241,15 @@ export function validatePuzzleChecklist(
           mandatory: false,
         });
       } else {
-        const checkAlt = (altGrid: GridData) => {
-          const altState = validateGrid(altGrid, gridWithSolution);
+        const checkAlt = (altGrid: GridData, slot: number) => {
+          const altState = validateGrid(
+            withAltRules(altGrid, slot),
+            gridWithSolution
+          );
           return State.isSatisfied(altState.final);
         };
-        if (
-          checkAlt(grid.floodFillAll(Color.Gray, Color.Light, false)) ||
-          checkAlt(grid.floodFillAll(Color.Gray, Color.Dark, false)) ||
-          checkAlt(
-            gridWithSolution.withTiles(tiles =>
-              tiles.map(row =>
-                row.map(t =>
-                  t.exists && !t.fixed && t.color !== Color.Gray
-                    ? t.withColor(
-                        t.color === Color.Light ? Color.Dark : Color.Light
-                      )
-                    : t
-                )
-              )
-            )
-          )
-        ) {
+        const alternates = getAlternateGrids(gridWithSolution);
+        if (alternates.some((make, slot) => checkAlt(make(), slot))) {
           checklist.items.push({
             id: 'noTrivialAlt',
             success: false,
