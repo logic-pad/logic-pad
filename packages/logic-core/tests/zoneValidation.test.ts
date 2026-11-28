@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { array, minBy } from '../src/data/dataHelper.js';
+import { array, minBy } from '../src';
 import GridData, { NEIGHBOR_OFFSETS } from '../src/data/grid.js';
 import GridZones from '../src/data/gridZones.js';
 import {
