@@ -1048,13 +1048,9 @@ export default class GridData {
    */
   public requireSolution(): boolean {
     if (this.rules.some(rule => rule.validateWithSolution)) return true;
-    if (
-      [...this.symbols.values()].some(list =>
-        list.some(symbol => symbol.validateWithSolution)
-      )
-    )
-      return true;
-    return false;
+    return [...this.symbols.values()].some(list =>
+      list.some(symbol => symbol.validateWithSolution)
+    );
   }
 
   /**
