@@ -1368,7 +1368,10 @@ export default class GridData {
       }
     }
     if (this.rules.length !== other.rules.length) return false;
+    // Rules are usually shared by reference between successive grids, so avoid deep comparisons when possible.
+    const otherRules = new Set(other.rules);
     for (const rule of this.rules) {
+      if (otherRules.has(rule)) continue;
       if (!other.rules.some(r => rule.equals(r))) return false;
     }
     return true;
