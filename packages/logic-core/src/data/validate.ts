@@ -2,7 +2,6 @@ import { handlesFinalValidation } from './events/onFinalValidation.js';
 import { handlesSymbolValidation } from './events/onSymbolValidation.js';
 import GridData from './grid.js';
 import { Color, GridState, RuleState, State } from './primitives.js';
-import Rule from './rules/rule.js';
 import Symbol from './symbols/symbol.js';
 
 export function aggregateState(
@@ -73,17 +72,21 @@ export default function validateGrid(
   // validate all symbols with symbol overrides
   const symbolOverrideStates: State[][] = ruleStates.map(() => []);
 
+  // only a few rules override symbol validation: skip the others entirely
+  const symbolHandlers = grid.rules.filter(handlesSymbolValidation);
+
   const applySymbolOverrides = (
     grid: GridData,
-    rules: readonly Rule[],
+    handlerIndex: number,
     symbol: Symbol,
     validator: (grid: GridData) => State
   ): State => {
-    const [rule, ...rest] = rules;
+    const rule = symbolHandlers[handlerIndex];
     if (rule) {
       const newValidator = (grid: GridData) =>
-        applySymbolOverrides(grid, rest, symbol, () => validator(grid));
-      if (!handlesSymbolValidation(rule)) return newValidator(grid);
+        applySymbolOverrides(grid, handlerIndex + 1, symbol, () =>
+          validator(grid)
+        );
       const result = rule.onSymbolValidation(grid, symbol, newValidator);
       if (result === undefined) {
         return newValidator(grid);
@@ -101,7 +104,7 @@ export default function validateGrid(
       id,
       symbolList.map(s => {
         if (s.validateWithSolution) requireSolution = true;
-        return applySymbolOverrides(grid, grid.rules, s, g =>
+        return applySymbolOverrides(grid, 0, s, g =>
           s.validateSymbol(g, solution)
         );
       })
