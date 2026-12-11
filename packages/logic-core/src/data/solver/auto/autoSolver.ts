@@ -6,7 +6,7 @@ import { instance as wrapAroundInstance } from '../../rules/wrapAroundRule.js';
 import { allSolvers } from '../allSolvers.js';
 import Solver from '../solver.js';
 import UndercluedRule from '../../rules/undercluedRule.js';
-import validateGrid from '../../validate.js';
+import validateGrid from '../../validation/validate.js';
 import Instruction from '../../instruction.js';
 import UnsupportedSymbol from '../../symbols/unsupportedSymbol.js';
 

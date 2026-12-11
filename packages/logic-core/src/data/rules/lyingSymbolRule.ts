@@ -9,7 +9,7 @@ import {
   State,
 } from '../primitives.js';
 import Rule, { SearchVariant } from './rule.js';
-import validateGrid from '../validate.js';
+import validateGrid from '../validation/validate.js';
 import Symbol from '../symbols/symbol.js';
 import Instruction from '../instruction.js';
 import LetterSymbol from '../symbols/letterSymbol.js';

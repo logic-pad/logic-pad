@@ -10,7 +10,7 @@
   },
   "license": "AGPL-3.0-only",
   "scripts": {
-    "dev": "vite --host",
+    "dev": "NODE_OPTIONS='--max-http-header-size=9999999999' vite --host",
     "scan": "react-scan localhost:5173",
     "build": "bunx --bun tsc && bunx --bun vite build",
     "start": "bun --smol src/ssr/index.ts",

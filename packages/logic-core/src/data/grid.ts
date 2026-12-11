@@ -83,6 +83,17 @@ export default class GridData {
   /* eslint-enable @typescript-eslint/no-unsafe-enum-comparison */
 
   /**
+   * Check if every tile in the grid is filled with a color other than gray.
+   *
+   * @returns True if every tile is filled with a color other than gray, false otherwise.
+   */
+  public readonly isComplete = CachedAccess.of(() =>
+    this.tiles.every(row =>
+      row.every(tile => !tile.exists || tile.color !== Color.Gray)
+    )
+  );
+
+  /**
    * Create a new grid with tiles, connections, symbols and rules.
    *
    * @param width The width of the grid.
@@ -923,53 +934,45 @@ export default class GridData {
     visited: boolean[][] = array(this.width, this.height, () => false)
   ) {
     const zones: T[] = [];
-    while (true) {
-      const seed = this.find((tile, x, y) => tile.exists && !visited[y][x]);
-      if (!seed) break;
-      let zone = initializer();
-      const stack = [seed];
-      while (stack.length > 0) {
-        const { x, y } = stack.pop()!;
-        const { x: arrX, y: arrY } = this.toArrayCoordinates(x, y);
-        if (visited[arrY][arrX]) continue;
-        visited[arrY][arrX] = true;
-        zone = reducer(zone, this.getTile(arrX, arrY), arrX, arrY, x, y);
-        for (const offset of NEIGHBOR_OFFSETS) {
-          const next = this.toArrayCoordinates(x + offset.x, y + offset.y);
-          if (
-            !this.zones.edges.some(e => {
-              const { x: x1, y: y1 } = this.toArrayCoordinates(e.x1, e.y1);
-              const { x: x2, y: y2 } = this.toArrayCoordinates(e.x2, e.y2);
-              return (
-                (x1 === arrX &&
-                  y1 === arrY &&
-                  x2 === next.x &&
-                  y2 === next.y) ||
-                (x2 === arrX && y2 === arrY && x1 === next.x && y1 === next.y)
-              );
-            })
-          ) {
-            const nextTile = this.getTile(next.x, next.y);
-            if (nextTile.exists) {
-              stack.push(next);
+    const edgeKey = (a: Position, b: Position) => {
+      const first = `${a.x},${a.y}`;
+      const second = `${b.x},${b.y}`;
+      return first < second ? `${first}:${second}` : `${second}:${first}`;
+    };
+    const edges = new Set(
+      this.zones.edges.map(edge =>
+        edgeKey(
+          this.toArrayCoordinates(edge.x1, edge.y1),
+          this.toArrayCoordinates(edge.x2, edge.y2)
+        )
+      )
+    );
+    for (let seedY = 0; seedY < this.height; seedY++) {
+      for (let seedX = 0; seedX < this.width; seedX++) {
+        if (visited[seedY][seedX] || !this.getTile(seedX, seedY).exists)
+          continue;
+        let zone = initializer();
+        const stack = [{ x: seedX, y: seedY }];
+        while (stack.length > 0) {
+          const { x, y } = stack.pop()!;
+          const { x: arrX, y: arrY } = this.toArrayCoordinates(x, y);
+          if (visited[arrY][arrX]) continue;
+          visited[arrY][arrX] = true;
+          zone = reducer(zone, this.getTile(arrX, arrY), arrX, arrY, x, y);
+          for (const offset of NEIGHBOR_OFFSETS) {
+            const next = this.toArrayCoordinates(x + offset.x, y + offset.y);
+            if (!edges.has(edgeKey({ x: arrX, y: arrY }, next))) {
+              const nextTile = this.getTile(next.x, next.y);
+              if (nextTile.exists) {
+                stack.push(next);
+              }
             }
           }
         }
+        zones.push(zone);
       }
-      zones.push(zone);
     }
     return zones;
-  }
-
-  /**
-   * Check if every tile in the grid is filled with a color other than gray.
-   *
-   * @returns True if every tile is filled with a color other than gray, false otherwise.
-   */
-  public isComplete(): boolean {
-    return this.tiles.every(row =>
-      row.every(tile => !tile.exists || tile.color !== Color.Gray)
-    );
   }
 
   /**
@@ -1045,13 +1048,9 @@ export default class GridData {
    */
   public requireSolution(): boolean {
     if (this.rules.some(rule => rule.validateWithSolution)) return true;
-    if (
-      [...this.symbols.values()].some(list =>
-        list.some(symbol => symbol.validateWithSolution)
-      )
-    )
-      return true;
-    return false;
+    return [...this.symbols.values()].some(list =>
+      list.some(symbol => symbol.validateWithSolution)
+    );
   }
 
   /**
@@ -1369,7 +1368,10 @@ export default class GridData {
       }
     }
     if (this.rules.length !== other.rules.length) return false;
+    // Rules are usually shared by reference between successive grids, so avoid deep comparisons when possible.
+    const otherRules = new Set(other.rules);
     for (const rule of this.rules) {
+      if (otherRules.has(rule)) continue;
       if (!other.rules.some(r => rule.equals(r))) return false;
     }
     return true;

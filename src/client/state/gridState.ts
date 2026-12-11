@@ -1,6 +1,6 @@
 import { atom, useStore } from 'jotai';
 import { GridState, State } from '@logic-pad/core/data/primitives';
-import { GridValidator } from '@logic-pad/core/data/validateAsync';
+import { GridValidator } from '@logic-pad/core/data/validation/validateAsync';
 import GridData from '@logic-pad/core/data/grid';
 import { useState, useEffect, memo } from 'react';
 
