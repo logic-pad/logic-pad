@@ -1,6 +1,6 @@
 import { useOnline } from '../state/online.ts';
 import { PiSignInBold } from 'react-icons/pi';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtomValue, useSetAtom, useStore } from 'jotai';
 import {
   lastSavedPuzzleAtom,
   onlinePuzzleIdAtom,
@@ -23,9 +23,7 @@ import GridData from '@logic-pad/core/data/grid';
 import DynamicRelativeTime from './DynamicRelativeTime.tsx';
 
 const CopyLink = memo(function CopyLink() {
-  const grid = useAtomValue(getGridAtom);
-  const solution = useAtomValue(solutionAtom);
-  const metadata = useAtomValue(metadataAtom);
+  const store = useStore();
   const [tooltip, setTooltip] = useState<string | null>(null);
   const id = useAtomValue(onlinePuzzleIdAtom);
   useEffect(() => {
@@ -52,6 +50,9 @@ const CopyLink = memo(function CopyLink() {
                 if (id) {
                   url.pathname = '/create/' + id;
                 } else {
+                  const grid = store.get(getGridAtom);
+                  const solution = store.get(solutionAtom);
+                  const metadata = store.get(metadataAtom);
                   const data = await Compressor.compress(
                     Serializer.stringifyPuzzle({ ...metadata, grid, solution })
                   );
@@ -75,6 +76,9 @@ const CopyLink = memo(function CopyLink() {
                 if (id) {
                   url.pathname = '/solve/' + id;
                 } else {
+                  const grid = store.get(getGridAtom);
+                  const solution = store.get(solutionAtom);
+                  const metadata = store.get(metadataAtom);
                   const data = await Compressor.compress(
                     Serializer.stringifyPuzzle({ ...metadata, grid, solution })
                   );
@@ -86,7 +90,7 @@ const CopyLink = memo(function CopyLink() {
                 detailsRef.current!.open = false;
               }}
             >
-              Copy share link
+              Copy solve link
             </a>
           </li>
         </ul>

@@ -1,5 +1,5 @@
 import { memo, useId, useState } from 'react';
-import { useAtomValue } from 'jotai';
+import { useAtomValue, useStore } from 'jotai';
 import { onlinePuzzleIdAtom } from '../state/onlinePuzzle.ts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { puzzleEditQueryOptions } from '../routes/_layout.create.$puzzleId.tsx';
@@ -359,6 +359,69 @@ const UnlistedToggle = memo(function UnlistedToggle({
   );
 });
 
+const CopySolveLinkButton = memo(function CopySolveLink() {
+  const id = useAtomValue(onlinePuzzleIdAtom);
+  const store = useStore();
+  return (
+    <button
+      className="btn btn-soft flex-1"
+      onClick={async () => {
+        const url = new URL(window.location.href);
+        if (id) {
+          url.pathname = '/solve/' + id;
+        } else {
+          const grid = store.get(getGridAtom);
+          const solution = store.get(solutionAtom);
+          const metadata = store.get(metadataAtom);
+          const data = await Compressor.compress(
+            Serializer.stringifyPuzzle({
+              ...metadata,
+              grid,
+              solution,
+            })
+          );
+          url.searchParams.set('d', data);
+          url.pathname = '/solve';
+        }
+        await safeClipboard.writeText(url.href);
+        toast.success('Link copied!');
+      }}
+    >
+      Copy solve link
+    </button>
+  );
+});
+
+const GoToSolveButton = memo(function GoToSolveButton() {
+  const store = useStore();
+  const navigate = useNavigate();
+  return (
+    <button
+      className="btn btn-soft flex-1"
+      onClick={async () => {
+        const grid = store.get(getGridAtom);
+        const solution = store.get(solutionAtom);
+        const metadata = store.get(metadataAtom);
+        const data = await Compressor.compress(
+          Serializer.stringifyPuzzle({
+            ...metadata,
+            grid,
+            solution,
+          })
+        );
+        await navigate({
+          to: '/solve',
+          search: {
+            d: data,
+          },
+        });
+      }}
+    >
+      Go to solve page
+    </button>
+  );
+});
+
 // million-ignore
 export default memo(function EditorOnlinePanel() {
   const { isOnline, me } = useOnline();
@@ -382,6 +445,10 @@ export default memo(function EditorOnlinePanel() {
               will keep your current progress by signing in with the button
               below.
             </p>
+            <div className="self-stretch flex items-center gap-4">
+              <CopySolveLinkButton />
+              <GoToSolveButton />
+            </div>
             <SignInWithProgress />
           </>
         ) : (
@@ -391,6 +458,10 @@ export default memo(function EditorOnlinePanel() {
               kept as a private draft until you publish it.
             </p>
             <p>Only upload puzzles that you created yourself.</p>
+            <div className="self-stretch flex items-center gap-4">
+              <CopySolveLinkButton />
+              <GoToSolveButton />
+            </div>
             <UploadPuzzle />
           </>
         )}
@@ -456,17 +527,16 @@ export default memo(function EditorOnlinePanel() {
         ratedDifficulty={data.ratedDifficulty}
       />
       <UnlistedToggle isUnlisted={data.status === ResourceStatus.Unlisted} />
-      <button
-        className="btn btn-primary"
-        onClick={async () => {
-          const url = new URL(window.location.href);
-          url.pathname = '/solve/' + id;
-          await safeClipboard.writeText(url.href);
-          toast.success('Link copied!');
-        }}
-      >
-        Copy solve link
-      </button>
+      <div className="self-stretch flex items-center gap-4">
+        <CopySolveLinkButton />
+        <Link
+          className="btn btn-primary flex-1"
+          to="/solve/$puzzleId"
+          params={{ puzzleId: id }}
+        >
+          Go to solve page
+        </Link>
+      </div>
     </div>
   );
 });

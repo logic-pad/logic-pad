@@ -1,3 +1,8 @@
+# 11/12/2026
+
+- Optimized validation of oversized puzzles with ban pattern rules
+- Add solve page buttons in editor info tab for convenience
+
 # 31/10/2026
 
 **Welcome to UI v2**
