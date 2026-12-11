@@ -1,3 +1,10 @@
+# 0.29.0
+
+- Add a framework for incremental validation to speed up validation for oversized grids
+  - Incremental validation currently implemented for ban pattern rule
+- Cache grid.isComplete check
+- Optimize connect all zones rule
+
 # 0.28.0
 
 - Changed from logic-pad-solver-core to @logic-pad/cspuz-solver

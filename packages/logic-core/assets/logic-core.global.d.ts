@@ -155,6 +155,7 @@ declare class BanPatternRule extends Rule {
     private static readonly SEARCH_VARIANTS;
     readonly pattern: GridData;
     readonly cache: Shape[];
+    private readonly byColor;
     /**
      * **Don't make this pattern**
      *
@@ -166,7 +167,33 @@ declare class BanPatternRule extends Rule {
     get configs(): readonly AnyConfig[] | null;
     createExampleGrid(): GridData;
     get searchVariants(): SearchVariant[];
-    validateGrid(grid: GridData): RuleState;
+    validateGrid(grid: GridData, cache?: ValidationCache): RuleState;
+    private fullValidate;
+    /**
+     * Advance the color code snapshot to the current grid and return the tiles that
+     * changed since the previous pass, or null if the cached state is unusable and a
+     * full rescan is required.
+     */
+    private syncSnapshot;
+    private placementKey;
+    private result;
+    private matchesAt;
+    /**
+     * Incremental validation without wrap-around. The first call (or a call after the
+     * grid size / wrap-around changed) scans the whole grid and remembers every match.
+     * Later calls only re-examine placements around the tiles that changed.
+     */
+    private fastValidateNoWrap;
+    /**
+     * Enumerate every placement (offset position where the pattern could fit around the
+     * wrap edges) for the current grid, indexing them by cell and required color code.
+     */
+    private buildWrapPlacements;
+    private matchesWrapPlacement;
+    /**
+     * Incremental validation with wrap-around, using the precomputed placement index.
+     */
+    private fastValidateWrap;
     copyWith({ pattern }: {
         pattern?: GridData;
     }): this;
@@ -214,10 +241,10 @@ declare enum BTTile {
 }
 
 declare class CachedAccess<T> {
-    private readonly getter;
-    private static readonly UNCACHED;
-    private cache;
-    private constructor();
+    protected readonly getter: () => T;
+    protected static readonly UNCACHED: unique symbol;
+    protected cache: T | typeof CachedAccess.UNCACHED;
+    protected constructor(getter: () => T);
     static of<T>(getter: () => T): CachedAccess<T>;
     get value(): T;
 }
@@ -1380,6 +1407,12 @@ declare class GridData {
     readonly underclued: CachedAccess<UndercluedRule | undefined>;
     readonly wrapAround: CachedAccess<WrapAroundRule | undefined>;
     /**
+     * Check if every tile in the grid is filled with a color other than gray.
+     *
+     * @returns True if every tile is filled with a color other than gray, false otherwise.
+     */
+    readonly isComplete: CachedAccess<boolean>;
+    /**
      * Create a new grid with tiles, connections, symbols and rules.
      *
      * @param width The width of the grid.
@@ -1639,12 +1672,6 @@ declare class GridData {
      */
     reduceByZone<T>(reducer: (acc: T, tile: TileData, x: number, y: number, logicalX: number, logicalY: number) => T, initializer: () => T, visited?: boolean[][]): T[];
     /**
-     * Check if every tile in the grid is filled with a color other than gray.
-     *
-     * @returns True if every tile is filled with a color other than gray, false otherwise.
-     */
-    isComplete(): boolean;
-    /**
      * Iterate over all tiles in the grid.
      * The iteration stops when the callback returns a value that is not undefined.
      *
@@ -1782,8 +1809,13 @@ declare function gridToJson(grid: GridData): PuzzleData_2;
 
 declare class GridValidator {
     private worker;
+    private busy;
+    private pending;
     private stateListeners;
     private loadListeners;
+    private readonly cache;
+    private readonly ensureWorker;
+    private readonly dispatch;
     private readonly validateGridDebounced;
     readonly validateGrid: (grid: GridData, solution: GridData | null) => void;
     private readonly notifyState;
@@ -2752,6 +2784,28 @@ declare interface PuzzleChecklist {
     isValid: boolean;
 }
 
+/**
+ * Long-lived holder of the incremental validation caches used by the alternate solution
+ * checks in {@link validatePuzzleChecklist}.
+ *
+ * The checklist validates each alternate solution of the grid with the same rule and
+ * symbol instances on every run. Keeping one {@link ValidationCache} per alternate
+ * solution across runs turns those validations into incremental ones over successive
+ * edits, since a single solution edit only changes a small part of each alternate grid.
+ *
+ * This is an opt-in: instantiate the holder once in a long-lived context (e.g. the
+ * editor's checklist component) and pass it to every `validatePuzzleChecklist` call.
+ * Reusing a holder across unrelated puzzles remains correct; it only gives up the
+ * incremental advantage when the grids differ.
+ */
+declare class PuzzleChecklistCaches {
+    /**
+     * One cache per alternate solution scenario in {@link getAlternateGrids}. Missing
+     * entries simply fall back to full validation.
+     */
+    readonly altSolutions: readonly ValidationCache[];
+}
+
 declare interface PuzzleChecklistItem {
     id: string;
     success: boolean;
@@ -3162,7 +3216,16 @@ declare class Row extends Configurable {
 }
 
 declare abstract class Rule extends Instruction {
-    abstract validateGrid(grid: GridData): RuleState;
+    /**
+     * Validate the grid against this rule.
+     *
+     * @param grid The grid to validate.
+     * @param cache Optional cache provided when the caller of `validateGrid` opted in to
+     * incremental validation. When present, the rule may store stateful data via
+     * `cache.getOrCreateEntry`, falling back to a full validation whenever the cached state
+     * is unusable. Implementations may ignore the cache entirely.
+     */
+    abstract validateGrid(grid: GridData, cache?: ValidationCache): RuleState;
     abstract get searchVariants(): SearchVariant[];
     searchVariant(): SearchVariant;
     modeVariant(_mode: Mode): Rule | null;
@@ -3553,7 +3616,17 @@ declare abstract class _Symbol extends Instruction implements GridResizeHandler 
     readonly x: number;
     readonly y: number;
     constructor(x: number, y: number);
-    abstract validateSymbol(grid: GridData, solution: GridData | null): State;
+    /**
+     * Validate the placement of this symbol on the grid.
+     *
+     * @param grid The grid to validate against.
+     * @param solution The solution to validate against, if any.
+     * @param cache Optional cache provided when the caller of `validateGrid` opted in to
+     * incremental validation. When present, the symbol may store stateful data via
+     * `cache.getOrCreateEntry`, falling back to a full validation whenever the cached state
+     * is unusable. Implementations may ignore the cache entirely.
+     */
+    abstract validateSymbol(grid: GridData, solution: GridData | null, cache?: ValidationCache): State;
     modeVariant(_mode: Mode): _Symbol | null;
     onGridResize(_grid: GridData, mode: 'insert' | 'remove', direction: 'row' | 'column', index: number): this | null;
     /**
@@ -3864,9 +3937,99 @@ declare class UnsupportedSymbol extends _Symbol {
     }): this;
 }
 
-declare function validateGrid(grid: GridData, solution: GridData | null): GridState;
+/**
+ * Validate a grid and its solution, producing the state of every rule and symbol.
+ *
+ * @param grid The grid to validate.
+ * @param solution The solution of the puzzle, if known.
+ * @param cache Optional cache that opts in to incremental validation over successive
+ * grids (see {@link ValidationCache}). When omitted, behavior is unchanged and every
+ * rule and symbol performs a full validation.
+ * @returns The validation state of the grid.
+ */
+declare function validateGrid(grid: GridData, solution: GridData | null, cache?: ValidationCache): GridState;
 
-declare function validatePuzzleChecklist(metadata: PuzzleMetadata, gridWithSolution: GridData, state: GridState): PuzzleChecklist;
+/**
+ * Validates the puzzle metadata and solution against the checklist.
+ *
+ * @param metadata The puzzle metadata.
+ * @param gridWithSolution The editor grid with the solution filled in.
+ * @param state The validation state of the grid with solution.
+ * @param checklistCaches Optional holder that opts in to incremental validation of the
+ * alternate solution checks (see {@link PuzzleChecklistCaches}). When omitted, all
+ * validations are full, unchanged from the original behavior.
+ */
+declare function validatePuzzleChecklist(metadata: PuzzleMetadata, gridWithSolution: GridData, state: GridState, checklistCaches?: PuzzleChecklistCaches): PuzzleChecklist;
+
+/**
+ * Mutable, stateful companion for `validateGrid` that enables incremental validation.
+ *
+ * Grid data, rules, and symbols are immutable and stateless, so all cached validation
+ * state lives here instead. The cache remembers the grid from the previous validation
+ * pass, and, keyed by instruction instance, whatever per-rule/symbol state those
+ * instructions need to skip re-validating areas of the grid that have not changed.
+ *
+ * Incremental validation is opt-in: create one cache and keep it for the lifetime of a
+ * stream of related validations, then pass it as the third parameter of `validateGrid`.
+ * Without a cache, `validateGrid` performs full revalidation every time.
+ *
+ * ```ts
+ * const cache = new ValidationCache();
+ * validateGrid(grid, solution);         // full validation
+ * validateGrid(editedGrid, solution, cache); // incremental vs grid
+ * ```
+ *
+ * The cache is clonable, so backtracking solvers can fork it at a guess and validate
+ * speculative grids without disturbing the main timeline.
+ */
+declare class ValidationCache {
+    private previousGrid;
+    private currentGrid;
+    private changes;
+    private entries;
+    /**
+     * Start an incremental validation pass for the given grid.
+     * Called by `validateGrid`; do not call directly.
+     */
+    begin(grid: GridData): void;
+    /**
+     * Finish the validation pass started by {@link begin}: advance the timeline and evict
+     * the entries of instructions that are no longer part of the grid.
+     * Called by `validateGrid`; do not call directly.
+     */
+    end(): void;
+    /**
+     * The tiles whose values changed between the previously validated grid and the grid
+     * of the current validation pass.
+     */
+    get changedTiles(): CachedAccess<readonly Position_2[] | null>;
+    /**
+     * Get the validation state associated with the given instruction, creating it on
+     * demand.
+     */
+    getOrCreateEntry<T extends ValidationEntry>(instruction: Instruction, create: () => T): T;
+    /**
+     * Create an independent copy of this cache at its current point in the validation
+     * timeline.
+     */
+    clone(): ValidationCache;
+    /**
+     * Compare the tiles of the previous grid against the current grid. Returns
+     * `null` if the grids are not comparable (first pass or a resize).
+     */
+    private static computeChangedTiles;
+}
+
+/**
+ * A piece of stateful data owned by a single rule or symbol inside a ValidationCache.
+ */
+declare interface ValidationEntry {
+    /**
+     * Create a copy of this entry that can be advanced over further grids independently
+     * of the original. Used by {@link ValidationCache.clone}.
+     */
+    clone(): ValidationEntry;
+}
 
 declare class ViewpointBTModule extends BTModule {
     instr: ViewpointSymbol;
