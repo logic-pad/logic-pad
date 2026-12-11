@@ -12,7 +12,7 @@
   "homepage": "https://github.com/logic-pad/logic-pad",
   "repository": {
     "type": "git",
-    "url": "https://github.com/logic-pad/logic-pad.git"
+    "url": "git+https://github.com/logic-pad/logic-pad.git"
   },
   "keywords": [
     "logic",
