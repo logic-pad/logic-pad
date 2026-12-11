@@ -22,7 +22,7 @@ import { allSolvers } from '@logic-pad/core/data/solver/allSolvers';
 import GridData from '@logic-pad/core/data/grid';
 import { Serializer } from '@logic-pad/core/data/serializer/allSerializers';
 import { Compressor } from '@logic-pad/core/data/serializer/compressor/allCompressors';
-import validateGrid from '@logic-pad/core/data/validate';
+import validateGrid from '@logic-pad/core/data/validation/validate';
 import { ResourceStatus } from '../online/data';
 import { tip } from '../components/Tooltip.tsx';
 

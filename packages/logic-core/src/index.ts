@@ -153,6 +153,7 @@ import TileData from './data/tile.js';
 import TileConnections from './data/tileConnections.js';
 import validateGrid, { aggregateState, applyFinalOverrides } from './data/validation/validate.js';
 import { GridValidator } from './data/validation/validateAsync.js';
+import { ValidationCache } from './data/validation/validationCache.js';
 
 export {
   ConfigType,
@@ -376,4 +377,5 @@ export {
   aggregateState,
   applyFinalOverrides,
   GridValidator,
+  ValidationCache,
 };

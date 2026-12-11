@@ -2,6 +2,7 @@ import { GridResizeHandler } from '../events/onGridResize.js';
 import GridData from '../grid.js';
 import Instruction from '../instruction.js';
 import { Color, Mode, State } from '../primitives.js';
+import type { ValidationCache } from '../validation/validationCache.js';
 
 export default abstract class Symbol
   extends Instruction
@@ -16,9 +17,20 @@ export default abstract class Symbol
     this.y = y;
   }
 
+  /**
+   * Validate the placement of this symbol on the grid.
+   *
+   * @param grid The grid to validate against.
+   * @param solution The solution to validate against, if any.
+   * @param cache Optional cache provided when the caller of `validateGrid` opted in to
+   * incremental validation. When present, the symbol may store stateful data via
+   * `cache.getOrCreateEntry`, falling back to a full validation whenever the cached state
+   * is unusable. Implementations may ignore the cache entirely.
+   */
   public abstract validateSymbol(
     grid: GridData,
-    solution: GridData | null
+    solution: GridData | null,
+    cache?: ValidationCache
   ): State;
 
   public modeVariant(_mode: Mode): Symbol | null {

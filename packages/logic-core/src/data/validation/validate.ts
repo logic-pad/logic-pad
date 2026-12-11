@@ -1,8 +1,9 @@
 import { handlesFinalValidation } from '../events/onFinalValidation.js';
 import { handlesSymbolValidation } from '../events/onSymbolValidation.js';
 import GridData from '../grid.js';
-import { Color, GridState, RuleState, State } from '../primitives.js';
+import { GridState, RuleState, State } from '../primitives.js';
 import Symbol from '../symbols/symbol.js';
+import type { ValidationCache } from './validationCache.js';
 
 export function aggregateState(
   rules: readonly RuleState[],
@@ -57,16 +58,17 @@ export function applyFinalOverrides(
   return state;
 }
 
-export default function validateGrid(
+function validateGridInternal(
   grid: GridData,
-  solution: GridData | null
+  solution: GridData | null,
+  cache?: ValidationCache
 ): GridState {
   let requireSolution = false;
 
   // validate all rules with self-contained logic
   const ruleStates = grid.rules.map(rule => {
     if (rule.validateWithSolution) requireSolution = true;
-    return rule.validateGrid(grid);
+    return rule.validateGrid(grid, cache);
   });
 
   // validate all symbols with symbol overrides
@@ -105,7 +107,7 @@ export default function validateGrid(
       symbolList.map(s => {
         if (s.validateWithSolution) requireSolution = true;
         return applySymbolOverrides(grid, 0, s, g =>
-          s.validateSymbol(g, solution)
+          s.validateSymbol(g, solution, cache)
         );
       })
     )
@@ -124,11 +126,7 @@ export default function validateGrid(
 
   // in addition to satisfying all rules and symbols, a solution must also fill the grid completely
   if (!requireSolution && State.isSatisfied(final)) {
-    final = grid.forEach(tile =>
-      tile.exists && tile.color === Color.Gray ? true : undefined
-    )
-      ? State.Incomplete
-      : State.Satisfied;
+    final = grid.isComplete.value ? State.Satisfied : State.Incomplete;
   }
 
   // return early if there is no need to validate against a solution
@@ -184,4 +182,28 @@ export default function validateGrid(
     symbols: symbolStates,
   };
   return applyFinalOverrides(grid, solution, finalState);
+}
+
+/**
+ * Validate a grid and its solution, producing the state of every rule and symbol.
+ *
+ * @param grid The grid to validate.
+ * @param solution The solution of the puzzle, if known.
+ * @param cache Optional cache that opts in to incremental validation over successive
+ * grids (see {@link ValidationCache}). When omitted, behavior is unchanged and every
+ * rule and symbol performs a full validation.
+ * @returns The validation state of the grid.
+ */
+export default function validateGrid(
+  grid: GridData,
+  solution: GridData | null,
+  cache?: ValidationCache
+): GridState {
+  if (!cache) return validateGridInternal(grid, solution);
+  cache.begin(grid);
+  try {
+    return validateGridInternal(grid, solution, cache);
+  } finally {
+    cache.end();
+  }
 }

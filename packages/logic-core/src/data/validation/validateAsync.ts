@@ -3,6 +3,7 @@ import GridData from '../grid.js';
 import { Serializer } from '../serializer/allSerializers.js';
 import { GridState } from '../primitives.js';
 import validateGrid from './validate.js';
+import { ValidationCache } from './validationCache.js';
 
 const SYNC_VALIDATION_THRESHOLD = 10000;
 
@@ -12,6 +13,9 @@ export class GridValidator {
   private pending: { grid: GridData; solution: GridData | null } | null = null;
   private stateListeners = new Set<(state: GridState) => void>();
   private loadListeners = new Set<() => void>();
+
+  // Incremental validation cache for synchronous validation
+  private readonly cache = new ValidationCache();
 
   // The worker is kept alive to retain caches
   // Requests made while it is busy must wait until completion to be processed
@@ -74,7 +78,7 @@ export class GridValidator {
     if (grid.width * grid.height <= SYNC_VALIDATION_THRESHOLD) {
       // Synchronous validation for small grids
       // to avoid the overhead of worker communication.
-      const state = validateGrid(grid, solution);
+      const state = validateGrid(grid, solution, this.cache);
       this.notifyState(state);
     } else {
       this.validateGridDebounced(grid, solution);
