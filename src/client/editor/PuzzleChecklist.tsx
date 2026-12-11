@@ -15,6 +15,7 @@ import Accordion from '../components/Accordion';
 import { gridStateAtom } from '../state/gridState.ts';
 import {
   PuzzleChecklist,
+  PuzzleChecklistCaches,
   PuzzleChecklistItem,
   validatePuzzleChecklist,
 } from '@logic-pad/core/data/puzzle';
@@ -362,9 +363,11 @@ export default memo(function PuzzleChecklist({
     }
   }, [grid, solution, alternate, solveRef]);
 
+  // One set of incremental validation caches for the lifetime of this component
+  const checklistCaches = useMemo(() => new PuzzleChecklistCaches(), []);
   const checklist = useMemo(
-    () => validatePuzzleChecklist(metadata, grid, state),
-    [metadata, grid, state]
+    () => validatePuzzleChecklist(metadata, grid, state, checklistCaches),
+    [metadata, grid, state, checklistCaches]
   );
 
   const autoSolvable = useMemo(
