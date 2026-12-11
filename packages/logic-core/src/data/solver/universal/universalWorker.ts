@@ -5,6 +5,7 @@ import TileData from '../../tile.js';
 import { instance as undercluedInstance } from '../../rules/undercluedRule.js';
 import { array } from '../../dataHelper.js';
 import validateGrid from '../../validation/validate.js';
+import { ValidationCache } from '../../validation/validationCache.js';
 
 function gridToRawTiles(grid: GridData): Color[][] {
   return array(grid.width, grid.height, (x, y) => grid.getTile(x, y).color);
@@ -39,6 +40,7 @@ function getNextTile(
 function backtrack(
   grid: GridData,
   rawTiles: Color[][],
+  cache: ValidationCache,
   submitSolution: (rawTiles: Color[][] | null) => boolean
 ): boolean {
   // Find the best empty cell to guess
@@ -58,11 +60,13 @@ function backtrack(
 
     const newGrid = rawTilesToGrid(rawTiles, grid);
 
-    const isValid = validateGrid(newGrid, null);
+    // The cache timeline must stay linear, so the cache is cloned at each guess
+    const guessCache = cache.clone();
+    const validation = validateGrid(newGrid, null, guessCache);
 
     if (
-      isValid.final !== State.Error &&
-      backtrack(newGrid, rawTiles, submitSolution)
+      validation.final !== State.Error &&
+      backtrack(newGrid, rawTiles, guessCache, submitSolution)
     )
       return true;
   }
@@ -72,21 +76,25 @@ function backtrack(
 
 function solveNormal(
   input: GridData,
-  submitSolution: (grid: GridData | null) => boolean
+  submitSolution: (grid: GridData | null) => boolean,
+  cache: ValidationCache
 ) {
-  const isValid = validateGrid(input, null);
+  const validation = validateGrid(input, null, cache);
 
-  if (isValid.final === State.Error) {
+  if (validation.final === State.Error) {
     return;
   }
 
   // Call backtrack
-  backtrack(input, gridToRawTiles(input), rawTiles =>
+  backtrack(input, gridToRawTiles(input), cache, rawTiles =>
     submitSolution(rawTiles ? rawTilesToGrid(rawTiles, input) : null)
   );
 }
 
-function solveUnderclued(input: GridData): GridData | null {
+function solveUnderclued(
+  input: GridData,
+  cache: ValidationCache
+): GridData | null {
   interface PossibleState {
     dark: boolean;
     light: boolean;
@@ -108,12 +116,15 @@ function solveUnderclued(input: GridData): GridData | null {
       false
     );
 
-    // Solve
     let solution: GridData | null | undefined;
-    solveNormal(newGrid, sol => {
-      solution = sol;
-      return false;
-    });
+    solveNormal(
+      newGrid,
+      sol => {
+        solution = sol;
+        return false;
+      },
+      cache
+    );
 
     if (!solution) return false;
 
@@ -170,10 +181,11 @@ function solve(
   grid: GridData,
   submitSolution: (grid: GridData | null) => boolean
 ) {
+  const cache = new ValidationCache();
   if (grid.findRule(rule => rule.id === undercluedInstance.id)) {
-    submitSolution(solveUnderclued(grid));
+    submitSolution(solveUnderclued(grid, cache));
   } else {
-    solveNormal(grid, submitSolution);
+    solveNormal(grid, submitSolution, cache);
   }
 }
 
