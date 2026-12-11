@@ -241,11 +241,11 @@ export function unescape(text: string, escapeCharacters = '=,:|') {
 }
 
 export class CachedAccess<T> {
-  private static readonly UNCACHED = Symbol('uncached');
+  protected static readonly UNCACHED = Symbol('uncached');
 
-  private cache: T | typeof CachedAccess.UNCACHED = CachedAccess.UNCACHED;
+  protected cache: T | typeof CachedAccess.UNCACHED = CachedAccess.UNCACHED;
 
-  private constructor(private readonly getter: () => T) {}
+  protected constructor(protected readonly getter: () => T) {}
 
   public static of<T>(getter: () => T) {
     return new CachedAccess(getter);

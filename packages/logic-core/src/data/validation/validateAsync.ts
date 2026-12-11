@@ -1,7 +1,7 @@
 import debounce from 'lodash/debounce.js';
-import GridData from './grid.js';
-import { Serializer } from './serializer/allSerializers.js';
-import { GridState } from './primitives.js';
+import GridData from '../grid.js';
+import { Serializer } from '../serializer/allSerializers.js';
+import { GridState } from '../primitives.js';
 import validateGrid from './validate.js';
 
 const SYNC_VALIDATION_THRESHOLD = 10000;

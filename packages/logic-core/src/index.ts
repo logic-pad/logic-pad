@@ -151,8 +151,8 @@ import UnsupportedSymbol from './data/symbols/unsupportedSymbol.js';
 import ViewpointSymbol from './data/symbols/viewpointSymbol.js';
 import TileData from './data/tile.js';
 import TileConnections from './data/tileConnections.js';
-import validateGrid, { aggregateState, applyFinalOverrides } from './data/validate.js';
-import { GridValidator } from './data/validateAsync.js';
+import validateGrid, { aggregateState, applyFinalOverrides } from './data/validation/validate.js';
+import { GridValidator } from './data/validation/validateAsync.js';
 
 export {
   ConfigType,

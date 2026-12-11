@@ -1,4 +1,4 @@
-import { Serializer } from './serializer/allSerializers.js';
+import { Serializer } from '../serializer/allSerializers.js';
 import validateGrid from './validate.js';
 
 onmessage = e => {

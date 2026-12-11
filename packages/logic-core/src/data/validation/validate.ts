@@ -1,8 +1,8 @@
-import { handlesFinalValidation } from './events/onFinalValidation.js';
-import { handlesSymbolValidation } from './events/onSymbolValidation.js';
-import GridData from './grid.js';
-import { Color, GridState, RuleState, State } from './primitives.js';
-import Symbol from './symbols/symbol.js';
+import { handlesFinalValidation } from '../events/onFinalValidation.js';
+import { handlesSymbolValidation } from '../events/onSymbolValidation.js';
+import GridData from '../grid.js';
+import { Color, GridState, RuleState, State } from '../primitives.js';
+import Symbol from '../symbols/symbol.js';
 
 export function aggregateState(
   rules: readonly RuleState[],

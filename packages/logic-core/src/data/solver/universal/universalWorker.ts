@@ -4,7 +4,7 @@ import { Serializer } from '../../serializer/allSerializers.js';
 import TileData from '../../tile.js';
 import { instance as undercluedInstance } from '../../rules/undercluedRule.js';
 import { array } from '../../dataHelper.js';
-import validateGrid from '../../validate.js';
+import validateGrid from '../../validation/validate.js';
 
 function gridToRawTiles(grid: GridData): Color[][] {
   return array(grid.width, grid.height, (x, y) => grid.getTile(x, y).color);

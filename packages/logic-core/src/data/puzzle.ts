@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import GridData from './grid.js';
 import { Color, GridState, PuzzleType, State } from './primitives.js';
-import validateGrid from './validate.js';
+import validateGrid from './validation/validate.js';
 
 export type PuzzleMetadata = {
   /**
@@ -153,7 +153,7 @@ export function validatePuzzleChecklist(
       mandatory: true,
     });
   } else {
-    const isComplete = gridWithSolution.isComplete();
+    const isComplete = gridWithSolution.isComplete.value;
     checklist.items.push({
       id: 'autoValidation',
       success: true,

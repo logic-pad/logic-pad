@@ -135,7 +135,9 @@ export default class BanPatternRule extends Rule {
         }
       }
     }
-    return { state: grid.isComplete() ? State.Satisfied : State.Incomplete };
+    return {
+      state: grid.isComplete.value ? State.Satisfied : State.Incomplete,
+    };
   }
 
   public copyWith({ pattern }: { pattern?: GridData }): this {

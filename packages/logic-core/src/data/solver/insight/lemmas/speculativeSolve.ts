@@ -4,7 +4,7 @@ import InsightContext from '../insightContext.js';
 import InsightLemma from './insightLemma.js';
 import allLemmas from './allLemmas.js';
 import { runLemmaLoop } from '../lemmaLoop.js';
-import validateGrid from '../../../validate.js';
+import validateGrid from '../../../validation/validate.js';
 import InsightError from '../types/insightError.js';
 import Proof from '../types/proof.js';
 import { cell, modifyTiles, setColor, setOppositeColor } from '../helper.js';

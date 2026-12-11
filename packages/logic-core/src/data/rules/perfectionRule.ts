@@ -12,7 +12,7 @@ import Rule, { SearchVariant } from './rule.js';
 import CustomIconSymbol from '../symbols/customIconSymbol.js';
 import { SetGridHandler } from '../events/onSetGrid.js';
 import { FinalValidationHandler } from '../events/onFinalValidation.js';
-import validateGrid from '../validate.js';
+import validateGrid from '../validation/validate.js';
 
 export default class PerfectionRule
   extends Rule

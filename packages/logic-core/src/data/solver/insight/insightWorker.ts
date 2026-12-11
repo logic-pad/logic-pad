@@ -1,6 +1,6 @@
 import { Serializer } from '../../serializer/allSerializers.js';
 import { Color, State } from '../../primitives.js';
-import validateGrid from '../../validate.js';
+import validateGrid from '../../validation/validate.js';
 import InsightContext from './insightContext.js';
 import InsightError from './types/insightError.js';
 import allLemmas from './lemmas/allLemmas.js';

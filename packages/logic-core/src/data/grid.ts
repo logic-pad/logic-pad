@@ -83,6 +83,17 @@ export default class GridData {
   /* eslint-enable @typescript-eslint/no-unsafe-enum-comparison */
 
   /**
+   * Check if every tile in the grid is filled with a color other than gray.
+   *
+   * @returns True if every tile is filled with a color other than gray, false otherwise.
+   */
+  public readonly isComplete = CachedAccess.of(() =>
+    this.tiles.every(row =>
+      row.every(tile => !tile.exists || tile.color !== Color.Gray)
+    )
+  );
+
+  /**
    * Create a new grid with tiles, connections, symbols and rules.
    *
    * @param width The width of the grid.
@@ -962,17 +973,6 @@ export default class GridData {
       }
     }
     return zones;
-  }
-
-  /**
-   * Check if every tile in the grid is filled with a color other than gray.
-   *
-   * @returns True if every tile is filled with a color other than gray, false otherwise.
-   */
-  public isComplete(): boolean {
-    return this.tiles.every(row =>
-      row.every(tile => !tile.exists || tile.color !== Color.Gray)
-    );
   }
 
   /**
