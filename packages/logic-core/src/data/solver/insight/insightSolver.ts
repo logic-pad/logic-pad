@@ -3,8 +3,12 @@ import Solver from '../solver.js';
 import { Serializer } from '../../serializer/allSerializers.js';
 import type { ProgressPhase, Response, SolveRequest } from './insightWorker.js';
 import type { ProofNode } from './types/proof.js';
+import { instance as lyingSymbolInstance } from '../../rules/lyingSymbolRule.js';
+import Instruction from '../../instruction.js';
 
 export default class InsightSolver extends Solver {
+  private static readonly unsupportedInstrs = [lyingSymbolInstance.id];
+
   public readonly id = 'insight';
 
   public readonly author = 'romain22222, Lysine';
@@ -28,6 +32,14 @@ export default class InsightSolver extends Solver {
     } catch (_ex) {
       return Promise.resolve(false);
     }
+  }
+
+  public isInstructionSupported(
+    grid: GridData,
+    instruction: Instruction
+  ): boolean {
+    if (!super.isInstructionSupported(grid, instruction)) return false;
+    return !InsightSolver.unsupportedInstrs.includes(instruction.id);
   }
 
   public async *solve(
