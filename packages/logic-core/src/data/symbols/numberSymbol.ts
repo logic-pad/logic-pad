@@ -1,6 +1,7 @@
 import GridData from '../grid.js';
 import { State } from '../primitives.js';
 import Symbol from './symbol.js';
+import type { ValidationCache } from '../validation/validationCache.js';
 
 /**
  * All symbols which contain a number should extend this class to be compatible with off by X rules.
@@ -15,13 +16,27 @@ export default abstract class NumberSymbol extends Symbol {
     this.number = number;
   }
 
-  public abstract countTiles(grid: GridData): {
+  /**
+   * Count the tiles relevant to this number's clue.
+   *
+   * @param grid The grid to count on.
+   * @param cache Optional incremental validation cache (see
+   * {@link Symbol.validateSymbol}).
+   */
+  public abstract countTiles(
+    grid: GridData,
+    cache?: ValidationCache
+  ): {
     completed: number;
     possible: number;
   } | null;
 
-  public validateSymbol(grid: GridData): State {
-    const countResult = this.countTiles(grid);
+  public validateSymbol(
+    grid: GridData,
+    _solution?: GridData | null,
+    cache?: ValidationCache
+  ): State {
+    const countResult = this.countTiles(grid, cache);
     if (countResult === null) return State.Error;
     const { completed, possible } = countResult;
     if (completed > this.number || possible < this.number) return State.Error;

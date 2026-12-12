@@ -1,4 +1,5 @@
-import { CachedAccess } from '../dataHelper.js';
+import { array, CachedAccess } from '../dataHelper.js';
+import { Color } from '../primitives.js';
 import type GridData from '../grid.js';
 import type Instruction from '../instruction.js';
 import type { Position } from '../primitives.js';
@@ -41,6 +42,9 @@ export class ValidationCache {
   private changes: CachedAccess<readonly Position[] | null> = CachedAccess.of(
     () => null
   );
+  private regions: CachedAccess<boolean[][] | null> = CachedAccess.of(
+    () => null
+  );
   private entries = new Map<Instruction, ValidationEntry>();
   // Instructions that were validated during the previous pass and the pass in
   // progress; an instruction absent from the previous pass has no cached state to
@@ -61,6 +65,11 @@ export class ValidationCache {
     this.validated = new Set();
     this.changes = CachedAccess.of(() =>
       ValidationCache.computeChangedTiles(previous, grid)
+    );
+    this.regions = CachedAccess.of(() =>
+      previous === null
+        ? null
+        : ValidationCache.computeRegions(previous, grid, this.changes)
     );
   }
 
@@ -99,6 +108,20 @@ export class ValidationCache {
   }
 
   /**
+   * A `height x width` grid of flags saying whether the region containing
+   * each cell changed shape, size or color between the previously validated grid and
+   * the grid of the current pass.
+   *
+   * Like {@link getChangedTiles}, returns `null` when the instruction must run a
+   * full pass: no previous pass, an incompatible grid, or the instruction was
+   * absent from the previous pass.
+   */
+  public getRegionDiff(instruction: Instruction): boolean[][] | null {
+    if (!this.previouslyValidated.has(instruction)) return null;
+    return this.regions.value;
+  }
+
+  /**
    * Get the validation state associated with the given instruction, creating it on
    * demand.
    */
@@ -123,6 +146,7 @@ export class ValidationCache {
     copy.previousGrid = this.previousGrid;
     copy.currentGrid = this.currentGrid;
     copy.changes = this.changes;
+    copy.regions = this.regions;
     copy.validated = new Set(this.validated);
     copy.previouslyValidated = new Set(this.previouslyValidated);
     copy.entries = new Map(
@@ -154,6 +178,98 @@ export class ValidationCache {
     )
       return true;
     return false;
+  }
+
+  /**
+   * Compare the regions of the previous grid against the current grid. A cell is
+   * flagged when any region containing it changed its shape, size or colors; regions
+   * are defined per anchor color (the flood set of that color plus gray, ignoring
+   * zone borders), so a cell may belong to several regions and all of them are checked.
+   * Returns `null` if the grids are not comparable.
+   */
+  private static computeRegions(
+    previous: GridData,
+    current: GridData,
+    changes: CachedAccess<readonly Position[] | null>
+  ): boolean[][] | null {
+    if (!ValidationCache.isCompatible(previous, current)) return null;
+    const { width, height } = current;
+    const changed = changes.value;
+    if (changed === null) return null;
+    const map = array(width, height, () => false);
+    if (changed.length === 0) return map;
+
+    // Closed neighborhood of the changed tiles in array coordinates, mapped through
+    // the (unchanged, by compatibility) wrap configuration.
+    const seeds = new Set<number>();
+    for (const { x, y } of changed) {
+      seeds.add(y * width + x);
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const n = current.toArrayCoordinates(x + dx, y + dy);
+        if (n.x >= 0 && n.x < width && n.y >= 0 && n.y < height)
+          seeds.add(n.y * width + n.x);
+      }
+    }
+
+    for (const color of [Color.Dark, Color.Light, Color.Gray]) {
+      const examined = new Set<number>();
+      for (const seed of seeds) {
+        if (examined.has(seed)) continue;
+        const sx = seed % width;
+        const sy = (seed / width) | 0;
+        const seedTile = current.tiles[sy][sx];
+        if (
+          !seedTile.exists ||
+          (seedTile.color !== color && seedTile.color !== Color.Gray)
+        )
+          continue;
+        const cells: number[] = [];
+        let anchor = -1;
+        current.iterateArea(
+          { x: sx, y: sy },
+          t => t.color === color || t.color === Color.Gray,
+          (t, x, y) => {
+            const idx = y * width + x;
+            cells.push(idx);
+            examined.add(idx);
+            if (anchor === -1 && t.color === color) anchor = idx;
+          }
+        );
+        // A gray-only component is not a region of an anchor color.
+        if (anchor === -1) continue;
+        const ax = anchor % width;
+        const ay = (anchor / width) | 0;
+        let same = previous.tiles[ay][ax].exists;
+        if (same) {
+          const prevCells = new Set<number>();
+          let prevSize = 0;
+          previous.iterateArea(
+            { x: ax, y: ay },
+            t => t.color === color || t.color === Color.Gray,
+            (_t, x, y) => {
+              prevCells.add(y * width + x);
+              prevSize++;
+            }
+          );
+          same =
+            prevSize === cells.length &&
+            cells.every(
+              idx =>
+                prevCells.has(idx) &&
+                previous.tiles[(idx / width) | 0][idx % width].color ===
+                  current.tiles[(idx / width) | 0][idx % width].color
+            );
+        }
+        if (same) continue;
+        for (const idx of cells) map[(idx / width) | 0][idx % width] = true;
+      }
+    }
+    return map;
   }
 
   /**
