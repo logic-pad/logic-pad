@@ -33,9 +33,6 @@ class BanPatternState implements ValidationEntry {
 
   // Color codes of the grid from the previous pass.
   public snapshot: Uint8Array | null = null;
-  public snapshotWidth = -1;
-  public snapshotHeight = -1;
-  public snapshotWrap: unknown = null;
   // Every currently matching placement, keyed by an internal id whose meaning is
   // per-mode (variant + position when not wrapping, placement index when wrapping).
   public matches = new Map<number, Position[]>();
@@ -49,9 +46,6 @@ class BanPatternState implements ValidationEntry {
     // The snapshot and the wrap placements are treated as immutable and can be shared;
     // the matches map is mutated during incremental updates and must be copied.
     copy.snapshot = this.snapshot;
-    copy.snapshotWidth = this.snapshotWidth;
-    copy.snapshotHeight = this.snapshotHeight;
-    copy.snapshotWrap = this.snapshotWrap;
     copy.matches = new Map(this.matches);
     copy.wrapPlacements = this.wrapPlacements;
     copy.wrapIndex = this.wrapIndex;
@@ -236,25 +230,15 @@ export default class BanPatternRule extends Rule {
 
   /**
    * Advance the color code snapshot to the current grid and return the tiles that
-   * changed since the previous pass, or null if the cached state is unusable and a
-   * full rescan is required.
+   * changed since the previous pass, or null if a full rescan is required.
    */
   private syncSnapshot(
     state: BanPatternState,
     grid: GridData,
     cache: ValidationCache
   ): readonly Position[] | null {
-    const wrap = grid.wrapAround.value ?? null;
-    const reusable =
-      state.snapshot !== null &&
-      state.snapshotWidth === grid.width &&
-      state.snapshotHeight === grid.height &&
-      state.snapshotWrap === wrap;
-    const changed = reusable ? cache.changedTiles.value : null;
+    const changed = state.snapshot !== null ? cache.changedTiles.value : null;
     state.snapshot = BanPatternState.getCodes(grid);
-    state.snapshotWidth = grid.width;
-    state.snapshotHeight = grid.height;
-    state.snapshotWrap = wrap;
     return changed;
   }
 

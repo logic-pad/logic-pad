@@ -48,8 +48,11 @@ export class ValidationCache {
    * Called by `validateGrid`; do not call directly.
    */
   public begin(grid: GridData) {
-    this.currentGrid = grid;
     const previous = this.previousGrid;
+    // A resize or wrap-around change invalidates everything
+    if (previous !== null && !ValidationCache.isCompatible(previous, grid))
+      this.entries.clear();
+    this.currentGrid = grid;
     this.changes = CachedAccess.of(() =>
       ValidationCache.computeChangedTiles(previous, grid)
     );
@@ -74,7 +77,9 @@ export class ValidationCache {
 
   /**
    * The tiles whose values changed between the previously validated grid and the grid
-   * of the current validation pass.
+   * of the current validation pass. The value is `null` when no diff is available
+   * (first pass, or a resize / wrap-around change that also evicted all entries),
+   * signaling instructions to run a full pass.
    */
   public get changedTiles(): CachedAccess<readonly Position[] | null> {
     return this.changes;
@@ -114,8 +119,30 @@ export class ValidationCache {
   }
 
   /**
+   * Whether incremental validation can bridge the two grids at all: they must have the
+   * same size and the same wrap-around rule values. Changes to other grid properties
+   * (zones, connections, symbols) are left to the instructions that depend on them.
+   */
+  private static isCompatible(previous: GridData, current: GridData): boolean {
+    if (previous.width !== current.width || previous.height !== current.height)
+      return false;
+    if (previous.wrapAround.value === current.wrapAround.value) return true;
+    if (!!previous.wrapAround.value !== !!current.wrapAround.value)
+      return false;
+    if (
+      !!previous.wrapAround.value &&
+      !!current.wrapAround.value &&
+      previous.wrapAround.value.horizontal ===
+        current.wrapAround.value.horizontal &&
+      previous.wrapAround.value.vertical === current.wrapAround.value.vertical
+    )
+      return true;
+    return false;
+  }
+
+  /**
    * Compare the tiles of the previous grid against the current grid. Returns
-   * `null` if the grids are not comparable (first pass or a resize).
+   * `null` if the grids are not comparable (first pass, resize, or wrap change).
    */
   private static computeChangedTiles(
     previous: GridData | null,
@@ -123,8 +150,7 @@ export class ValidationCache {
   ): readonly Position[] | null {
     if (previous === null) return null;
     if (previous === current) return [];
-    if (previous.width !== current.width || previous.height !== current.height)
-      return null;
+    if (!ValidationCache.isCompatible(previous, current)) return null;
     const changed: Position[] = [];
     for (let y = 0; y < current.height; y++) {
       const row = current.tiles[y];
