@@ -5,6 +5,7 @@ import InsightLemma from './insightLemma.js';
 import allLemmas from './allLemmas.js';
 import { runLemmaLoop } from '../lemmaLoop.js';
 import validateGrid from '../../../validation/validate.js';
+import { ValidationCache } from '../../../validation/validationCache.js';
 import InsightError from '../types/insightError.js';
 import Proof from '../types/proof.js';
 import { cell, modifyTiles, setColor, setOppositeColor } from '../helper.js';
@@ -53,6 +54,10 @@ export default class SpeculativeSolve extends InsightLemma {
     );
     let best: Contradiction | null = null;
     const total = grid.getTileCount(true, false, Color.Gray);
+    if (total === 0) return false;
+    // Warm up one incremental validation cache on the base grid, then fork it per hypothesis
+    const cache = new ValidationCache();
+    validateGrid(grid, null, cache);
     let checked = 0;
     speculationLoop: for (let y = 0; y < grid.height; y++) {
       for (let x = 0; x < grid.width; x++) {
@@ -61,6 +66,7 @@ export default class SpeculativeSolve extends InsightLemma {
         context.onProgress?.(++checked, total);
         for (const color of COLORS) {
           const hypothetical = context.copy();
+          const hypothesisCache = cache.clone();
           const hypothesisTiles = modifyTiles(hypothetical.grid);
           setColor(hypothetical.grid, hypothesisTiles, x, y, color);
           hypothetical.setTiles(hypothesisTiles);
@@ -76,7 +82,10 @@ export default class SpeculativeSolve extends InsightLemma {
             runLemmaLoop(hypothetical, lemmas, {
               onLemmaSuccess: (_, newHistory) => {
                 lemmaCount += newHistory.length;
-                if (validateGrid(hypothetical.grid, null).final === State.Error)
+                if (
+                  validateGrid(hypothetical.grid, null, hypothesisCache)
+                    .final === State.Error
+                )
                   throw this.error('Grid is left in an invalid state');
                 // This speculation can no longer beat the best one found so far.
                 if (best !== null && lemmaCount > best.lemmaCount) return false;
@@ -93,7 +102,10 @@ export default class SpeculativeSolve extends InsightLemma {
             }
           }
           if (!contradiction) {
-            if (validateGrid(hypothetical.grid, null).final !== State.Error)
+            if (
+              validateGrid(hypothetical.grid, null, hypothesisCache).final !==
+              State.Error
+            )
               continue;
           }
           if (best !== null && lemmaCount >= best.lemmaCount) continue;
