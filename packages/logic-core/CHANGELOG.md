@@ -1,7 +1,7 @@
 # 0.29.1
 
 - Add a framework for incremental validation to speed up validation for oversized grids
-  - Incremental validation currently implemented for ban pattern rule
+  - Incremental validation currently implemented for ban pattern rule, area numbers, darts, letters
 - Cache grid.isComplete check
 - Optimize connect all zones rule
 
