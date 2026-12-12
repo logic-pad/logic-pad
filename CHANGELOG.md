@@ -1,3 +1,10 @@
+# 12/12/2026
+
+- Optimize async validation by serializing tile patches instead of the whole grid
+- Better error handling in the auto solver
+- Mark lying symbol rule as unsupported by the insight solver
+- Enable incremental validation in insight solver speculative solve
+
 # 11/12/2026
 
 - Optimized validation of oversized puzzles with ban pattern rules
