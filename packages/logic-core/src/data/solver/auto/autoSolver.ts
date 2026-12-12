@@ -16,7 +16,7 @@ export default class AutoSolver extends Solver {
   public readonly author = 'various contributors';
 
   public readonly description =
-    'Automatically select the fastest solver based on supported instructions and environment.';
+    'Automatically select and combine the fastest solvers based on supported instructions and environment.';
 
   public readonly supportsCancellation = true;
 
@@ -107,6 +107,59 @@ export default class AutoSolver extends Solver {
     return null;
   }
 
+  private static logSolverFailure(solver: Solver, ex: unknown): void {
+    console.error(
+      `[AutoSolver] solver "${solver.id}" threw during the solve; treating it as unsupported for this grid`,
+      ex
+    );
+  }
+
+  private async *forwardSolve(
+    solver: Solver,
+    source: AsyncGenerator<GridData | null>
+  ): AsyncGenerator<
+    GridData | null,
+    { failed: boolean; committed: GridData | null },
+    void
+  > {
+    let committed: GridData | null = null;
+    try {
+      for await (const value of source) {
+        yield value;
+        if (!value) return { failed: false, committed };
+        committed = value;
+      }
+      return { failed: false, committed };
+    } catch (ex) {
+      AutoSolver.logSolverFailure(solver, ex);
+      return { failed: true, committed };
+    }
+  }
+
+  private async *seekUniqueness(
+    solver: Solver,
+    source: AsyncGenerator<GridData | null>,
+    committed: GridData
+  ): AsyncGenerator<GridData | null, boolean, void> {
+    try {
+      const first = await source.next();
+      if (first.done || first.value === null) return false;
+      if (!first.value.colorEquals(committed)) {
+        yield first.value;
+        return true;
+      }
+      const second = await source.next();
+      if (second.done) return false;
+      yield second.value;
+      return true;
+    } catch (ex) {
+      AutoSolver.logSolverFailure(solver, ex);
+      return false;
+    } finally {
+      await source.return(undefined);
+    }
+  }
+
   public async *solve(
     grid: GridData,
     abortSignal?: AbortSignal
@@ -115,29 +168,72 @@ export default class AutoSolver extends Solver {
       !!grid.findRule(r => AutoSolver.nonAdditiveInstructions.has(r.id)) ||
       !!grid.findSymbol(s => AutoSolver.nonAdditiveInstructions.has(s.id))
     ) {
+      let committed: GridData | null = null;
       for (const solver of allSolvers.values()) {
         if (solver.id === this.id) continue;
-        if (solver.isGridSupported(grid)) {
-          yield* solver.solve(grid, abortSignal);
+        if (!solver.isGridSupported(grid)) continue;
+        if (committed === null) {
+          const outcome = yield* this.forwardSolve(
+            solver,
+            solver.solve(grid, abortSignal)
+          );
+          if (!outcome.failed) return;
+          committed = outcome.committed;
+        } else if (
+          yield* this.seekUniqueness(
+            solver,
+            solver.solve(grid, abortSignal),
+            committed
+          )
+        ) {
           return;
         }
       }
+      if (committed !== null) return;
       throw new Error('No solver supports the given grid');
     } else {
       let progressGrid = grid;
+      let committed: GridData | null = null;
       for (const solver of allSolvers.values()) {
         if (solver.id === this.id) continue;
+        if (committed !== null) {
+          if (solver.isGridSupported(progressGrid)) {
+            if (
+              yield* this.seekUniqueness(
+                solver,
+                this.solveWithProgress(solver, grid, progressGrid, abortSignal),
+                committed
+              )
+            ) {
+              return;
+            }
+          } else if (solver.isGridSupported(grid)) {
+            if (
+              yield* this.seekUniqueness(
+                solver,
+                solver.solve(grid, abortSignal),
+                committed
+              )
+            ) {
+              return;
+            }
+          }
+          continue;
+        }
         if (solver.isGridSupported(progressGrid)) {
-          yield* this.solveWithProgress(
+          const outcome = yield* this.forwardSolve(
             solver,
-            grid,
-            progressGrid,
-            abortSignal
+            this.solveWithProgress(solver, grid, progressGrid, abortSignal)
           );
-          return;
+          if (!outcome.failed) return;
+          committed = outcome.committed;
         } else if (solver.isGridSupported(grid)) {
-          yield* solver.solve(grid, abortSignal);
-          return;
+          const outcome = yield* this.forwardSolve(
+            solver,
+            solver.solve(grid, abortSignal)
+          );
+          if (!outcome.failed) return;
+          committed = outcome.committed;
         } else {
           const undercluedGrid = progressGrid
             .withRules(rules =>
@@ -158,14 +254,20 @@ export default class AutoSolver extends Solver {
             })
             .addRule(new UndercluedRule());
           if (!solver.isGridSupported(undercluedGrid)) continue;
-          const undercluedSolution = await this.solveOne(
-            this.solveWithProgress(
-              solver,
-              progressGrid,
-              undercluedGrid,
-              abortSignal
-            )
-          );
+          let undercluedSolution: GridData | null;
+          try {
+            undercluedSolution = await this.solveOne(
+              this.solveWithProgress(
+                solver,
+                progressGrid,
+                undercluedGrid,
+                abortSignal
+              )
+            );
+          } catch (ex) {
+            AutoSolver.logSolverFailure(solver, ex);
+            continue;
+          }
           if (undercluedSolution === null) continue;
           if (undercluedSolution.getTileCount(true, false, Color.Gray) === 0) {
             const result = this.fillSolution(grid, undercluedSolution);
@@ -181,6 +283,7 @@ export default class AutoSolver extends Solver {
           progressGrid = this.fixGrid(undercluedSolution);
         }
       }
+      if (committed !== null) return;
       yield this.fillSolution(grid, progressGrid);
     }
   }
