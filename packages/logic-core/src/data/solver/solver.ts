@@ -1,7 +1,5 @@
 import { CachedAccess } from '../dataHelper.js';
 import GridData from '../grid.js';
-import { allRules } from '../rules/index.js';
-import { allSymbols } from '../symbols/index.js';
 import { Instruction } from '../../index.js';
 import { instance as undercluedInstance } from '../rules/undercluedRule.js';
 
@@ -84,15 +82,8 @@ export default abstract class Solver {
     _grid: GridData,
     instruction: Instruction
   ): boolean {
-    const symbol = allSymbols.get(instruction.id);
-    if (symbol) {
-      return !symbol.validateWithSolution;
-    }
-    const rule = allRules.get(instruction.id);
-    if (rule) {
-      return !rule.validateWithSolution || rule.id === undercluedInstance.id;
-    }
-    return false;
+    if (instruction.id === undercluedInstance.id) return true;
+    return !instruction.validateWithSolution;
   }
 
   /**
