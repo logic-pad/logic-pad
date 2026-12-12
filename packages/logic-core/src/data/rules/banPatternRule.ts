@@ -237,7 +237,7 @@ export default class BanPatternRule extends Rule {
     grid: GridData,
     cache: ValidationCache
   ): readonly Position[] | null {
-    const changed = state.snapshot !== null ? cache.changedTiles.value : null;
+    const changed = cache.getChangedTiles(this);
     state.snapshot = BanPatternState.getCodes(grid);
     return changed;
   }

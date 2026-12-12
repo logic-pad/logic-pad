@@ -69,7 +69,7 @@ const maxTime = parseFloat(values.maxTime) * 1000;
 const maxCount = parseInt(values.maxCount);
 const solverName = positionals[0];
 const outputName = values.name ?? solverName;
-const allPuzzlesPath = `benchmark/data/${values.file}`;
+const allPuzzlesPath = `${import.meta.dir}/data/${values.file}`;
 
 const solver = allSolvers.get(solverName);
 if (!solver) {
@@ -177,7 +177,7 @@ const selectedPuzzles = results.filter(
 const benchmarkEntries = selectedPuzzles.map(r => r.result);
 
 await Bun.write(
-  `benchmark/data/${outputName}_bench_puzzles.json`,
+  `${import.meta.dir}/data/${outputName}_bench_puzzles.json`,
   JSON.stringify(
     selectedPuzzles.map(r => r.puzzle),
     null,
@@ -185,7 +185,7 @@ await Bun.write(
   )
 );
 await Bun.write(
-  `benchmark/data/${outputName}_bench_results.json`,
+  `${import.meta.dir}/data/${outputName}_bench_results.json`,
   JSON.stringify(benchmarkEntries, null, 2)
 );
 

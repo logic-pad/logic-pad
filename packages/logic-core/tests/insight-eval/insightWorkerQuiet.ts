@@ -8,7 +8,7 @@
  * here: messages posted by the parent while module evaluation is suspended
  * would be lost.
  */
-import '../src/data/solver/insight/insightWorker.js';
+import '../../src/data/solver/insight/insightWorker.js';
 
 console.log = () => {};
 console.error = () => {};

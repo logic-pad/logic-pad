@@ -42,6 +42,11 @@ export class ValidationCache {
     () => null
   );
   private entries = new Map<Instruction, ValidationEntry>();
+  // Instructions that were validated during the previous pass and the pass in
+  // progress; an instruction absent from the previous pass has no cached state to
+  // incrementally update, so it must not receive a diff.
+  private validated = new Set<Instruction>();
+  private previouslyValidated: ReadonlySet<Instruction> = this.validated;
 
   /**
    * Start an incremental validation pass for the given grid.
@@ -53,6 +58,7 @@ export class ValidationCache {
     if (previous !== null && !ValidationCache.isCompatible(previous, grid))
       this.entries.clear();
     this.currentGrid = grid;
+    this.validated = new Set();
     this.changes = CachedAccess.of(() =>
       ValidationCache.computeChangedTiles(previous, grid)
     );
@@ -66,6 +72,7 @@ export class ValidationCache {
   public end() {
     if (this.currentGrid === null) return;
     this.previousGrid = this.currentGrid;
+    this.previouslyValidated = this.validated;
     const active = new Set<Instruction>(this.currentGrid.rules);
     this.currentGrid.symbols.forEach(symbols =>
       symbols.forEach(symbol => active.add(symbol))
@@ -77,12 +84,18 @@ export class ValidationCache {
 
   /**
    * The tiles whose values changed between the previously validated grid and the grid
-   * of the current validation pass. The value is `null` when no diff is available
-   * (first pass, or a resize / wrap-around change that also evicted all entries),
-   * signaling instructions to run a full pass.
+   * of the current validation pass. Computed once per pass and shared by all
+   * instructions.
+   *
+   * Returns `null` whenever the instruction must run a full pass instead:
+   * - no previous pass exists yet,
+   * - the grid geometry changed (resize / wrap-around), which also evicted all entries,
+   * - or `instruction` was not validated during the previous pass, so its cached state
+   *   (if any) does not describe this grid — e.g. a rule added mid-timeline.
    */
-  public get changedTiles(): CachedAccess<readonly Position[] | null> {
-    return this.changes;
+  public getChangedTiles(instruction: Instruction): readonly Position[] | null {
+    if (!this.previouslyValidated.has(instruction)) return null;
+    return this.changes.value;
   }
 
   /**
@@ -93,6 +106,7 @@ export class ValidationCache {
     instruction: Instruction,
     create: () => T
   ): T {
+    this.validated.add(instruction);
     const existing = this.entries.get(instruction);
     if (existing !== undefined) return existing as T;
     const entry = create();
@@ -109,6 +123,8 @@ export class ValidationCache {
     copy.previousGrid = this.previousGrid;
     copy.currentGrid = this.currentGrid;
     copy.changes = this.changes;
+    copy.validated = new Set(this.validated);
+    copy.previouslyValidated = new Set(this.previouslyValidated);
     copy.entries = new Map(
       [...this.entries].map(([instruction, entry]) => [
         instruction,

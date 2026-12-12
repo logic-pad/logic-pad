@@ -9,12 +9,12 @@
  *
  * Usage: bun run insight-eval
  */
-import GridData from '../src/data/grid.js';
-import { Color } from '../src/data/primitives.js';
-import { Puzzle } from '../src/data/puzzle.js';
-import { Serializer } from '../src/data/serializer/allSerializers.js';
-import { Compressor } from '../src/data/serializer/compressor/allCompressors.js';
-import InsightSolver from '../src/data/solver/insight/insightSolver.js';
+import GridData from '../../src/data/grid.js';
+import { Color } from '../../src/data/primitives.js';
+import { Puzzle } from '../../src/data/puzzle.js';
+import { Serializer } from '../../src/data/serializer/allSerializers.js';
+import { Compressor } from '../../src/data/serializer/compressor/allCompressors.js';
+import InsightSolver from '../../src/data/solver/insight/insightSolver.js';
 
 /**
  * An insight solver that uses a console-silenced worker so the evaluation
@@ -34,7 +34,7 @@ interface PuzzleEntry {
   puzzleLink: string;
 }
 
-const puzzlesPath = `${import.meta.dir}/../../../references/dev_puzzles.json`;
+const puzzlesPath = `${import.meta.dir}/../../../../references/dev_puzzles.json`;
 
 async function parseLink(link: string): Promise<Puzzle> {
   const data = new URL(link).searchParams.get('d');

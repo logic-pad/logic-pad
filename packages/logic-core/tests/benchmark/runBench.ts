@@ -72,7 +72,7 @@ for (const name of positionals) {
 const outputName = values.name ?? positionals[0];
 
 const allPuzzles = (await Bun.file(
-  `benchmark/data/${outputName}_bench_puzzles.json`
+  `${import.meta.dir}/data/${outputName}_bench_puzzles.json`
 ).json()) as PuzzleEntry[];
 shuffleArray(allPuzzles);
 allPuzzles.splice(maxCount);

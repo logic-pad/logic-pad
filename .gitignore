@@ -29,3 +29,5 @@ references
 scripts/temp
 
 .env
+
+*.tsbuildinfo
